@@ -174,6 +174,142 @@ html, body {
   50% { transform: scale(1.06); }
 }
 
+/* ---------- Live 3D Title Screen Overlay ---------- */
+.title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 0.25s ease;
+}
+
+.title-screen.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title-mute-wrap {
+  position: fixed;
+  top: 0.9em;
+  right: 1em;
+  z-index: 30;
+}
+
+.title-logo-wrap {
+  position: fixed;
+  top: 20.5vh;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.26em;
+  white-space: nowrap;
+  font-size: clamp(3.4rem, min(19vh, 14.5vw), 14rem);
+  pointer-events: none;
+}
+
+.title-slot {
+  display: block;
+}
+
+@keyframes word-hover-bean {
+  0%, 100% { transform: translateY(0.03em); }
+  50% { transform: translateY(-0.05em); }
+}
+
+@keyframes word-hover-dash {
+  0%, 100% { transform: translateY(-0.04em); }
+  50% { transform: translateY(0.045em); }
+}
+
+.title-word {
+  display: block;
+  width: max-content;
+  font-family: 'Lilita One', 'Arial Black', Impact, sans-serif;
+  font-size: 1em;
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 0.11em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 0.09em 0 var(--ink), 0 0.18em 0.3em rgba(29, 17, 64, 0.28);
+}
+
+.title-word-top {
+  color: #fff2f8;
+  animation: word-hover-bean 3.6s ease-in-out infinite;
+}
+
+.title-word-bot {
+  color: #ffd83b;
+  animation: word-hover-dash 3.1s ease-in-out infinite;
+}
+
+.title-star {
+  position: absolute;
+  pointer-events: none;
+  animation: pulse-pop 2.4s ease-in-out infinite;
+}
+
+.title-star.star-yellow {
+  width: 0.34em;
+  height: 0.34em;
+  left: -0.46em;
+  top: 0.22em;
+  transform: rotate(-12deg);
+}
+
+.title-star.star-pink {
+  width: 0.22em;
+  height: 0.22em;
+  right: 0.08em;
+  top: -0.22em;
+  animation-delay: 0.5s;
+}
+
+.title-star.star-cyan {
+  width: 0.28em;
+  height: 0.28em;
+  right: -0.44em;
+  top: 0.42em;
+  animation-delay: 1.0s;
+}
+
+.title-footer {
+  position: fixed;
+  bottom: clamp(0.9em, 3vh, 2.1em);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45em;
+  pointer-events: none;
+}
+
+.title-press-pill {
+  background: linear-gradient(180deg, #422b82 0%, #2d1b63 100%);
+  color: #fff;
+  border: 0.18em solid #fff;
+  box-shadow: 0 0 0 0.12em var(--ink), 0 0.22em 0 var(--ink), 0 0.5em 1.2em rgba(29, 17, 64, 0.35);
+  border-radius: 999px;
+  padding: 0.48em 2.1em;
+  font-family: 'Lilita One', sans-serif;
+  font-size: 1.35em;
+  letter-spacing: 0.06em;
+  animation: pulse-pop 1.5s ease-in-out infinite;
+}
+
+.title-tagline {
+  color: #fff;
+  font-size: 0.88em;
+  font-weight: 900;
+  text-shadow: 0 0.12em 0 var(--ink), 0 0 0.35em rgba(29, 17, 64, 0.65);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
 /* ---------- Top Bar (Status Pills) ---------- */
 .top-bar {
   position: fixed;

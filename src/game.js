@@ -20,6 +20,8 @@ export class TumbleGame {
 
     this.state = 'title'; // title | menu | lobby | reveal | countdown | playing | results | podium
     this.paused = false;
+    this.pauseSilent = false;
+    this.animTime = 0;
     this.roundIndex = 0;
     this.roundDef = SHOW_ROUNDS[0];
     this.roundTimer = 0;
@@ -43,7 +45,8 @@ export class TumbleGame {
     this.lastMouseX = 0;
     this.lastMouseY = 0;
     this.spectateIdx = 0;
-    this.menuBeanRot = -0.28;
+    this.menuBeanRot = 0;
+    this.camLookTarget = new THREE.Vector3(0, 4.7, -1.5);
     this.playerMoved = false;
 
     this.initRenderer();
@@ -159,8 +162,8 @@ export class TumbleGame {
   initInput() {
     window.addEventListener('keydown', (e) => {
       this.keys.add(e.code);
-      if (e.code === 'Space' && !e.repeat) this.jumpQueued = true;
-      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF') && !e.repeat) this.diveQueued = true;
+      if (e.code === 'Space' && !e.repeat && !this.paused) this.jumpQueued = true;
+      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyF') && !e.repeat && !this.paused) this.diveQueued = true;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         if (this.state === 'playing' || this.state === 'countdown' || this.state === 'reveal') e.preventDefault();
       }
@@ -168,8 +171,9 @@ export class TumbleGame {
         const muted = sound.toggleMute();
         this.cb.onMuteChanged(muted);
       }
-      if (e.code === 'Escape' && (this.state === 'playing' || this.state === 'countdown')) {
-        this.togglePause();
+      if (e.code === 'Escape' && !e.repeat && (this.state === 'playing' || this.state === 'countdown')) {
+        e.preventDefault();
+        this.togglePause(e.ctrlKey);
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -188,7 +192,7 @@ export class TumbleGame {
       this.lastMouseY = e.clientY;
       if (this.state === 'menu') {
         this.menuBeanRot += dx * 0.012;
-      } else if (this.state === 'playing' || this.state === 'countdown') {
+      } else if ((this.state === 'playing' || this.state === 'countdown') && !this.paused) {
         this.camYaw -= dx * 0.0065;
         this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.005, 0.14, 1.05);
       }
@@ -249,29 +253,61 @@ export class TumbleGame {
     this.beans.length = 0;
     this.brains.length = 0;
     this.paused = false;
+    this.pauseSilent = false;
     sound.setPaused(false);
-    this.menuBeanRot = -0.28;
     this.activeStage = buildMenuStage(this.scene, this.playerVisual);
-    this.camera.position.set(0.0, 2.55, 6.25);
-    this.camera.lookAt(0.15, 2.0, -0.4);
+    if (this.state === 'title') {
+      this.menuBeanRot = 0;
+      this.camera.position.set(0, 9.4, 22.4);
+      this.camLookTarget.set(0, 4.7, -1.5);
+    } else {
+      this.menuBeanRot = -0.22;
+      this.camera.position.set(-2.8, 5.4, 13.8);
+      this.camLookTarget.set(-2.1, 2.3, -0.6);
+    }
+    this.camera.lookAt(this.camLookTarget);
   }
 
   goToMenu() {
+    const fromTitle = this.state === 'title' && this.activeStage;
     this.state = 'menu';
-    this.enterMenuStage();
+    if (fromTitle) {
+      this.menuBeanRot = -0.22;
+    } else {
+      this.enterMenuStage();
+    }
     sound.startMusic('menu');
     this.cb.onStateChange('menu');
   }
 
-  togglePause() {
-    this.paused = !this.paused;
-    sound.setPaused(this.paused);
-    this.cb.onPauseChange(this.paused);
+  togglePause(silent = false) {
+    if (this.paused) {
+      if (silent && !this.pauseSilent) {
+        // Already paused with menu; Ctrl+Esc hides menu/blur while staying frozen
+        this.pauseSilent = true;
+        this.cb.onPauseChange(false);
+        return;
+      }
+      this.paused = false;
+      this.pauseSilent = false;
+      this.jumpQueued = false;
+      this.diveQueued = false;
+      sound.setPaused(false);
+      this.cb.onPauseChange(false);
+    } else {
+      this.paused = true;
+      this.pauseSilent = !!silent;
+      this.jumpQueued = false;
+      this.diveQueued = false;
+      sound.setPaused(true);
+      this.cb.onPauseChange(!this.pauseSilent);
+    }
   }
 
   // ---------- Start PLAY SOLO (You vs 59 Bots!) ----------
   startSoloShow(startRoundIndex = 0) {
     this.paused = false;
+    this.pauseSilent = false;
     sound.setPaused(false);
     sound.ensure();
     sound.startShow();
@@ -590,20 +626,39 @@ export class TumbleGame {
   updateCamera(dt) {
     const aspect = this.aspect || 16 / 9;
 
-    if (this.state === 'menu' || this.state === 'title') {
+    if (this.state === 'title') {
+      const t = performance.now() * 0.00045;
+      const narrow = aspect < 1.15;
+      const desiredPos = new THREE.Vector3(
+        Math.sin(t) * 0.4,
+        (narrow ? 10.2 : 9.4) + Math.cos(t * 1.1) * 0.14,
+        narrow ? 25.5 : 22.4
+      );
+      const desiredLook = new THREE.Vector3(0, narrow ? 4.9 : 4.7, -1.5);
+      const alpha = Math.min(1, dt * 4.5);
+      this.camera.position.lerp(desiredPos, alpha);
+      this.camLookTarget.lerp(desiredLook, alpha);
+      this.camera.lookAt(this.camLookTarget);
+      return;
+    }
+
+    if (this.state === 'menu') {
       const t = performance.now() * 0.0005;
       const narrow = aspect < 1.05;
-      const baseX = narrow ? 1.55 : 0.15;
-      const baseY = narrow ? 2.45 : 2.55;
-      const baseZ = narrow ? 7.4 : (aspect < 1.45 ? 6.8 : 6.25);
-      const lookX = narrow ? 1.6 : 0.25;
-      const lookY = narrow ? 1.35 : 2.0;
-      this.camera.position.set(
-        baseX + Math.sin(t) * 0.16,
-        baseY + Math.cos(t * 1.2) * 0.06,
-        baseZ
+      const desiredPos = new THREE.Vector3(
+        (narrow ? 0 : -2.8) + Math.sin(t) * 0.22,
+        (narrow ? 5.8 : 5.4) + Math.cos(t * 1.2) * 0.08,
+        narrow ? 15.6 : (aspect < 1.45 ? 14.6 : 13.8)
       );
-      this.camera.lookAt(lookX, lookY, -0.4);
+      const desiredLook = new THREE.Vector3(
+        narrow ? 0 : -2.1,
+        narrow ? 1.8 : 2.3,
+        -0.6
+      );
+      const alpha = Math.min(1, dt * 4.5);
+      this.camera.position.lerp(desiredPos, alpha);
+      this.camLookTarget.lerp(desiredLook, alpha);
+      this.camera.lookAt(this.camLookTarget);
       return;
     }
 
@@ -669,14 +724,20 @@ export class TumbleGame {
     const dt = Math.min(0.04, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
+    if (this.paused && (this.state === 'playing' || this.state === 'countdown')) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
     // Gentle cloud & balloon drift
+    this.animTime += dt;
     for (const c of this.sky.clouds) {
       c.baseAngle += c.speed * dt;
       c.mesh.position.x = Math.cos(c.baseAngle) * c.dist;
       c.mesh.position.z = Math.sin(c.baseAngle) * c.dist - 40;
     }
     if (this.activeStage?.animItems) {
-      const t = now * 0.001;
+      const t = this.animTime;
       for (const a of this.activeStage.animItems) {
         a.mesh.position.y = a.baseY + Math.sin(t * a.speed + a.phase) * a.amp;
       }

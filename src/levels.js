@@ -229,118 +229,284 @@ function makeStarMesh(outerR, innerR, height, mat) {
   return new THREE.Mesh(geo, mat);
 }
 
-// ---------- Menu Island Stage (Matches User's Screenshot!) ----------
+function makeBuntingLine(p1, p2, flagCount = 7) {
+  const g = new THREE.Group();
+  const v1 = new THREE.Vector3(...p1);
+  const v2 = new THREE.Vector3(...p2);
+  const mid = v1.clone().add(v2).multiplyScalar(0.5);
+  mid.y -= 0.55;
+
+  const curve = new THREE.CatmullRomCurve3([v1, mid, v2]);
+  const cord = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 24, 0.024, 6, false),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  g.add(cord);
+
+  const flagPalette = [0xff4fa3, 0xffcf26, 0x16cef5, 0x7a42f5, 0x35d46a, 0xff832b];
+  const flagShape = new THREE.Shape();
+  flagShape.moveTo(-0.26, 0);
+  flagShape.lineTo(0.26, 0);
+  flagShape.lineTo(0, -0.54);
+  flagShape.closePath();
+  const flagGeo = new THREE.ShapeGeometry(flagShape);
+
+  const spanAngle = Math.atan2(v2.z - v1.z, v2.x - v1.x);
+  for (let i = 0; i < flagCount; i++) {
+    const u = (i + 1) / (flagCount + 1);
+    const pt = curve.getPoint(u);
+    const mat = new THREE.MeshStandardMaterial({
+      color: flagPalette[i % flagPalette.length],
+      roughness: 0.45,
+      side: THREE.DoubleSide
+    });
+    const flag = new THREE.Mesh(flagGeo, mat);
+    flag.position.copy(pt);
+    flag.rotation.y = -spanAngle;
+    g.add(flag);
+  }
+  return g;
+}
+
+function makeHotAirBalloon() {
+  const g = new THREE.Group();
+  const envTex = makeStripeTexture('#fff8eb', '#e8d8c0', 12, true);
+  const env = new THREE.Mesh(
+    new THREE.SphereGeometry(0.95, 18, 14),
+    new THREE.MeshStandardMaterial({ map: envTex, roughness: 0.65 })
+  );
+  env.scale.set(1, 1.22, 1);
+  g.add(env);
+
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.24, 0.35, 14),
+    new THREE.MeshStandardMaterial({ color: 0xf4e3c8, roughness: 0.7 })
+  );
+  neck.position.y = -1.1;
+  g.add(neck);
+
+  const basket = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.3, 0.36),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 })
+  );
+  basket.position.y = -1.68;
+  g.add(basket);
+
+  const ropeMat = new THREE.MeshBasicMaterial({ color: 0xc2b29b });
+  const ropeGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.55, 5);
+  for (const [rx, rz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) {
+    const rope = new THREE.Mesh(ropeGeo, ropeMat);
+    rope.position.set(rx, -1.4, rz);
+    g.add(rope);
+  }
+  return g;
+}
+
+// ---------- Menu Island Stage (Matches Original Title & Menu Arena) ----------
 export function buildMenuStage(scene, playerVisual) {
   const group = new THREE.Group();
   const animItems = [];
 
-  // Pink radial striped circular floor + sunny yellow outer rim
-  const floorTex = makeRadialFloorTexture('#ff66b5', '#ee4199', 16);
+  // Pink radial sunburst floor with pale inner & outer rings + sunny yellow rim
+  const floorTex = makeRadialFloorTexture('#ff78bf', '#f24fa0', 24, [
+    { rFrac: 0.42, width: 10, color: '#ffe8f5' },
+    { rFrac: 0.93, width: 8, color: '#ffe8f5' }
+  ]);
   const floor = new THREE.Mesh(
-    new THREE.CylinderGeometry(16, 16, 1.2, 48),
+    new THREE.CylinderGeometry(14.5, 14.5, 1.2, 56),
     glossyMat(0xffffff, { map: floorTex, roughness: 0.35, clearcoat: 0.3 })
   );
-  floor.position.set(0, -0.6, -2);
+  floor.position.set(0, -0.6, 0);
   floor.receiveShadow = true;
   group.add(floor);
 
   const yellowRim = new THREE.Mesh(
-    new THREE.TorusGeometry(16.1, 0.72, 16, 64),
+    new THREE.TorusGeometry(14.55, 0.72, 16, 64),
     glossyMat(COLORS.gold, { roughness: 0.25, clearcoat: 0.6 })
   );
   yellowRim.rotation.x = Math.PI / 2;
-  yellowRim.position.set(0, 0.05, -2);
+  yellowRim.position.set(0, 0.05, 0);
   group.add(yellowRim);
 
-  // Cream step platform under podium
-  const whiteStep = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.45, 3.65, 0.45, 40),
-    glossyMat(0xf4f0e8, { roughness: 0.35, clearcoat: 0.3 })
+  // Centered 3-tier hero podium (yellow -> cream -> purple -> golden star)
+  const goldStep = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.1, 4.35, 0.42, 44),
+    glossyMat(COLORS.gold, { roughness: 0.26, clearcoat: 0.55 })
   );
-  whiteStep.position.set(1.65, 0.22, 0.8);
+  goldStep.position.set(0, 0.21, 0);
+  goldStep.castShadow = true;
+  goldStep.receiveShadow = true;
+  group.add(goldStep);
+
+  const whiteStep = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.2, 3.4, 0.44, 44),
+    glossyMat(0xf6f3ec, { roughness: 0.35, clearcoat: 0.3 })
+  );
+  whiteStep.position.set(0, 0.62, 0);
+  whiteStep.castShadow = true;
   whiteStep.receiveShadow = true;
   group.add(whiteStep);
 
-  // Purple circular hero podium
   const podium = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.35, 2.5, 0.82, 40),
-    glossyMat(0x7034f5, { roughness: 0.25, clearcoat: 0.6 })
+    new THREE.CylinderGeometry(2.25, 2.4, 0.54, 44),
+    glossyMat(0x6f32f5, { roughness: 0.25, clearcoat: 0.6 })
   );
-  podium.position.set(1.65, 0.72, 0.8);
+  podium.position.set(0, 1.06, 0);
   podium.castShadow = true;
   podium.receiveShadow = true;
   group.add(podium);
 
-  // Golden star on podium
-  const star = makeStarMesh(
-    1.15,
-    0.5,
-    0.09,
-    glossyMat(COLORS.gold, { roughness: 0.24, clearcoat: 0.7 })
-  );
-  star.position.set(1.65, 1.13, 0.8);
+  const goldMat = glossyMat(COLORS.gold, { roughness: 0.24, clearcoat: 0.7 });
+  const star = makeStarMesh(1.15, 0.5, 0.08, goldMat);
+  star.position.set(0, 1.33, 0);
   star.receiveShadow = true;
   group.add(star);
 
-  // Giant cyan-and-white striped inflatable arch curving overhead
+  // Giant cyan-and-white striped inflatable arch + orange pedestals + star topper
   const archTex = makeStripeTexture('#17c8eb', '#f7f4ec', 26, true);
   archTex.repeat.set(1, 1);
   const arch = new THREE.Mesh(
-    new THREE.TorusGeometry(8.8, 1.48, 22, 64, Math.PI),
+    new THREE.TorusGeometry(6.4, 1.05, 22, 64, Math.PI),
     glossyMat(0xffffff, { map: archTex, roughness: 0.26, clearcoat: 0.62 })
   );
-  arch.position.set(0.3, -0.2, -3.8);
-  arch.rotation.y = 0.08;
+  arch.position.set(0, 0.25, -4.2);
   arch.castShadow = true;
   group.add(arch);
 
-  // Floating glossy party balloons (purple, green, pink, orange)
+  const archBaseMat = glossyMat(0xff7b1c, { roughness: 0.26, clearcoat: 0.55 });
+  for (const bx of [-6.4, 6.4]) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.6, 0.72, 24), archBaseMat);
+    base.position.set(bx, 0.36, -4.2);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    group.add(base);
+  }
+
+  const topStar = makeStarMesh(0.92, 0.42, 0.34, goldMat);
+  topStar.rotation.x = Math.PI / 2;
+  topStar.position.set(0, 8.0, -4.03);
+  topStar.castShadow = true;
+  group.add(topStar);
+
+  // Giant glossy decorative rings (green left, orange right)
+  const greenRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.05, 0.62, 18, 40),
+    glossyMat(0x1cb82e, { roughness: 0.24, clearcoat: 0.62 })
+  );
+  greenRing.position.set(-8.5, 2.45, -3.5);
+  greenRing.rotation.y = 0.35;
+  greenRing.castShadow = true;
+  group.add(greenRing);
+
+  const orangeRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.05, 0.62, 18, 40),
+    glossyMat(0xf27418, { roughness: 0.24, clearcoat: 0.62 })
+  );
+  orangeRing.position.set(8.6, 2.4, -2.8);
+  orangeRing.rotation.y = -0.38;
+  orangeRing.castShadow = true;
+  group.add(orangeRing);
+
+  // 4 purple-and-white striped pennant poles + ball toppers + bunting garlands
+  const poleTex = makeStripeTexture('#6b32f0', '#f7f4ec', 14, false);
+  const poleMat = glossyMat(0xffffff, { map: poleTex, roughness: 0.28, clearcoat: 0.5 });
+  const poles = [
+    { x: -10.2, z: 0.8, h: 5.2, top: 0xffcf26 },
+    { x: -6.0, z: -1.6, h: 5.4, top: 0x7034f5 },
+    { x: 6.3, z: -1.5, h: 5.4, top: 0xff7b1c },
+    { x: 10.2, z: 0.9, h: 5.2, top: 0xffcf26 }
+  ];
+  for (const p of poles) {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, p.h, 16), poleMat);
+    shaft.position.set(p.x, p.h / 2, p.z);
+    shaft.castShadow = true;
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.58, 18, 14),
+      glossyMat(p.top, { roughness: 0.22, clearcoat: 0.65 })
+    );
+    ball.position.set(p.x, p.h + 0.35, p.z);
+    ball.castShadow = true;
+    group.add(shaft, ball);
+  }
+  group.add(makeBuntingLine([-10.2, 4.65, 0.8], [-6.0, 4.85, -1.6], 7));
+  group.add(makeBuntingLine([6.3, 4.85, -1.5], [10.2, 4.65, 0.9], 7));
+
+  // Festive glossy balloon clusters (left rim, right rim, and behind the arch)
   const balloonSpecs = [
-    { x: -6.2, y: 4.5, z: -2.2, col: 0x6b2cf5, s: 1.05 },
-    { x: 1.5, y: 3.3, z: -1.8, col: 0x169c2a, s: 0.92 },
-    { x: 2.3, y: 3.9, z: -1.3, col: 0xe61c72, s: 1.0 },
-    { x: 7.4, y: 4.3, z: -2.8, col: 0xe86417, s: 1.05 },
-    { x: -1.2, y: 7.2, z: -6.2, col: 0xffb81c, s: 0.9 }
+    // Left rim cluster
+    { x: -14.8, y: 3.2, z: 2.6, col: 0xe61c72, s: 0.92 },
+    { x: -13.3, y: 5.4, z: 0.8, col: 0x16cef5, s: 0.98 },
+    { x: -11.4, y: 7.4, z: -1.2, col: 0x169c2a, s: 1.02 },
+    // Right rim cluster
+    { x: 12.6, y: 3.2, z: 2.6, col: 0x6b2cf5, s: 0.96 },
+    { x: 14.4, y: 5.3, z: 0.7, col: 0xe86417, s: 0.98 },
+    { x: 12.8, y: 7.5, z: -1.2, col: 0xffcf26, s: 1.04 },
+    // Rear cluster behind arch
+    { x: -4.2, y: 6.2, z: -8.4, col: 0x6b2cf5, s: 0.85 },
+    { x: -1.5, y: 4.5, z: -9.6, col: 0xffb81c, s: 0.8 },
+    { x: 1.6, y: 6.6, z: -10.4, col: 0xe86417, s: 0.84 },
+    { x: 4.2, y: 4.8, z: -8.6, col: 0xe61c72, s: 0.85 },
+    { x: 6.2, y: 7.4, z: -7.6, col: 0x16cef5, s: 0.9 },
+    { x: 7.8, y: 5.2, z: -9.4, col: 0x169c2a, s: 0.82 }
   ];
   balloonSpecs.forEach((b, i) => {
     const bm = makeBalloon(b.col, b.s);
     bm.position.set(b.x, b.y, b.z);
     group.add(bm);
-    animItems.push({ mesh: bm, baseY: b.y, phase: i * 1.4, amp: 0.28, speed: 1.5 });
+    animItems.push({ mesh: bm, baseY: b.y, phase: i * 1.1, amp: 0.24, speed: 1.4 });
   });
 
-  // Hero bean standing on the star podium
-  playerVisual.root.position.set(1.65, 1.22, 0.8);
-  playerVisual.root.rotation.set(0, -0.28, 0);
-  playerVisual.root.scale.set(1.22, 1.22, 1.22);
+  // Distant whimsical sky props (hot-air balloon + soft pastel floaters)
+  const hab = makeHotAirBalloon();
+  hab.position.set(-15.5, 9.6, -20);
+  group.add(hab);
+  animItems.push({ mesh: hab, baseY: 9.6, phase: 0.4, amp: 0.35, speed: 0.7 });
+
+  const pastelSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(1.7, 20, 16),
+    new THREE.MeshStandardMaterial({ color: 0x7ed6f7, roughness: 0.55 })
+  );
+  pastelSphere.position.set(3.6, 3.4, -14.5);
+  group.add(pastelSphere);
+
+  const pastelCap = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.55, 1.1, 8, 14),
+    new THREE.MeshStandardMaterial({ color: 0xf2a7a7, roughness: 0.6 })
+  );
+  pastelCap.position.set(-5.6, 7.8, -15.5);
+  pastelCap.rotation.z = -0.8;
+  group.add(pastelCap);
+
+  // Hero player bean centered on the 3-tier star podium
+  playerVisual.root.position.set(0, 1.4, 0);
+  playerVisual.root.rotation.set(0, 0, 0);
+  playerVisual.root.scale.set(1.12, 1.12, 1.12);
   if (playerVisual.playerMarker) playerVisual.playerMarker.visible = false;
   group.add(playerVisual.root);
 
-  // Background friend beans (red-white pirate on right, green/purple on left)
-  const bgBeans = [];
-  const pirate = new BeanVisual({
-    primary: '#e84142',
-    secondary: '#ffffff',
-    pattern: 'stripes',
-    hat: 'pirate'
+  // 6 lively background friend beans distributed across the arena
+  const bgSpecs = [
+    { primary: '#7a3ef5', secondary: '#ffffff', pattern: 'solid', hat: 'none', x: -8.4, z: 4.2, rotY: 0.35, s: 1.05 },
+    { primary: '#f0328c', secondary: '#ffffff', pattern: 'solid', hat: 'none', x: -6.8, z: 1.1, rotY: 0.25, s: 1.05 },
+    { primary: '#ffcf26', secondary: '#ffffff', pattern: 'stripes', hat: 'none', x: -3.2, z: -1.6, rotY: 0.18, s: 1.05 },
+    { primary: '#66d62b', secondary: '#ffffff', pattern: 'solid', hat: 'none', x: 4.5, z: -1.1, rotY: -0.25, s: 1.05 },
+    { primary: '#ff9c24', secondary: '#16cef5', pattern: 'stars', hat: 'none', x: 7.8, z: 1.4, rotY: -0.35, s: 1.05 },
+    { primary: '#1b9fd9', secondary: '#2255c9', pattern: 'stripes', hat: 'cowboy', x: 8.6, z: 4.0, rotY: -0.45, s: 1.08 }
+  ];
+  const bgBeans = bgSpecs.map((spec, i) => {
+    const bean = new BeanVisual({
+      primary: spec.primary,
+      secondary: spec.secondary,
+      pattern: spec.pattern,
+      hat: spec.hat
+    });
+    bean.animPhase = i * 1.15;
+    bean.root.position.set(spec.x, 0, spec.z);
+    bean.root.rotation.y = spec.rotY;
+    bean.root.scale.set(spec.s, spec.s, spec.s);
+    group.add(bean.root);
+    return bean;
   });
-  pirate.root.position.set(4.5, 0, -0.4);
-  pirate.root.rotation.y = -0.5;
-  pirate.root.scale.set(1.12, 1.12, 1.12);
-  group.add(pirate.root);
-  bgBeans.push(pirate);
-
-  const leftFriend = new BeanVisual({
-    primary: '#35d46a',
-    secondary: '#6a38f5',
-    pattern: 'dots',
-    hat: 'sprout'
-  });
-  leftFriend.root.position.set(-2.9, 0, -1.2);
-  leftFriend.root.rotation.y = 0.4;
-  leftFriend.root.scale.set(1.1, 1.1, 1.1);
-  group.add(leftFriend.root);
-  bgBeans.push(leftFriend);
 
   scene.add(group);
   return { group, animItems, bgBeans };

@@ -90,26 +90,67 @@ export class GameUI {
     }
   }
 
-  // ---------- TITLE SCREEN ----------
+  // ---------- TITLE SCREEN (Live 3D Arena Backdrop) ----------
   showTitle() {
     this.clear();
-    const screen = el('div', 'curtain-screen', `
-      <div class="splash-title">BEAN<br>BASH</div>
-      <div class="splash-beans"><i></i><i></i><i></i></div>
-      <div class="title-prompt">PRESS ANY KEY OR CLICK TO PLAY</div>
+    const starSvg = (fill) => `
+      <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+        <polygon points="32,4 40,22 60,24 45,38 49,58 32,48 15,58 19,38 4,24 24,22"
+          fill="${fill}" stroke="#2b1b5a" stroke-width="6" stroke-linejoin="round"/>
+      </svg>
+    `;
+
+    const screen = el('div', 'title-screen', `
+      <div class="title-mute-wrap"></div>
+      <div class="title-logo-wrap">
+        <div class="title-star star-yellow">${starSvg('#ffd43b')}</div>
+        <div class="title-star star-pink">${starSvg('#ff4fa3')}</div>
+        <div class="title-star star-cyan">${starSvg('#19d4f7')}</div>
+        <div class="title-slot"><div class="title-word title-word-top">BEAN</div></div>
+        <div class="title-slot"><div class="title-word title-word-bot">DASH</div></div>
+      </div>
+      <div class="title-footer">
+        <div class="title-press-pill">PRESS ANY KEY</div>
+        <div class="title-tagline">A 3D party game for 60 wobbly beans</div>
+      </div>
     `);
+
+    const muteBtn = el('button', 'icon-btn', `${this.muted ? '🔇' : '🔊'}<span class="key-cap">M</span>`);
+    muteBtn.title = 'Toggle Sound (M)';
+    muteBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.muted = sound.toggleMute();
+      this.updateMuteIcon(this.muted);
+    });
+    screen.querySelector('.title-mute-wrap').appendChild(muteBtn);
+    this.muteBtn = muteBtn;
+
     this.root.appendChild(screen);
 
+    let dismissed = false;
     const dismiss = () => {
-      window.removeEventListener('keydown', dismiss);
+      if (dismissed) return;
+      dismissed = true;
+      window.removeEventListener('keydown', onKeyDown);
       screen.removeEventListener('pointerdown', dismiss);
       sound.ensure();
       sound.click();
       screen.classList.add('fade-out');
-      setTimeout(() => this.actions.onEnterMenu(), 190);
+      setTimeout(() => this.actions.onEnterMenu(), 180);
     };
-    window.addEventListener('keydown', dismiss, { once: true });
-    screen.addEventListener('pointerdown', dismiss, { once: true });
+
+    const modifierKeys = new Set([
+      'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight',
+      'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'
+    ]);
+    const onKeyDown = (e) => {
+      if (e.code === 'KeyM' || modifierKeys.has(e.code)) return;
+      dismiss();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    screen.addEventListener('pointerdown', dismiss);
   }
 
   // ---------- MAIN MENU (Matching Screenshot) ----------
@@ -163,7 +204,7 @@ export class GameUI {
 
     const seasonBtn = makeBtn('tb-btn-green', '★', 'SEASON', '', '<span class="badge-new">NEW!</span>');
     seasonBtn.addEventListener('click', () => {
-      this.openInfoModal('SEASON 1 · BEAN BASH', `You are Level <b>${this.profile.level}</b> (${this.profile.xp}/100 XP). Play Solo shows to earn XP, Coins, and Golden Crowns!`);
+      this.openInfoModal('SEASON 1 · Bean Dash', `You are Level <b>${this.profile.level}</b> (${this.profile.xp}/100 XP). Play Solo shows to earn XP, Coins, and Golden Crowns!`);
     });
 
     const profileBtn = makeBtn('tb-btn-orange', '🪪', 'PROFILE');
@@ -179,7 +220,7 @@ export class GameUI {
 
     const aboutBtn = makeBtn('tb-btn-cream', 'ℹ', 'ABOUT');
     aboutBtn.addEventListener('click', () => {
-      this.openInfoModal('ABOUT BEAN BASH', 'A 3D Three.js party obstacle course game built for snappy 60-bean, 11-level Solo Shows culminating in the Crown Climb Final!');
+      this.openInfoModal('ABOUT Bean Dash', 'A 3D Three.js party obstacle course game built for snappy 60-bean, 11-level Solo Shows culminating in the Crown Climb Final!');
     });
 
     grid.append(soloBtn, friendsBtn, levelBtn, customBtn, seasonBtn, profileBtn, settingsBtn, howToBtn, aboutBtn);
@@ -234,7 +275,7 @@ export class GameUI {
           <div><b>SPACE</b> — Jump (includes snappy coyote-time & jump buffering)</div>
           <div><b>SHIFT or F</b> — Mid-air Dive lunge for extra distance</div>
           <div><b>Mouse Drag or Q / E</b> — Rotate the camera</div>
-          <div><b>ESC</b> — Pause show · <b>M</b> — Toggle audio</div>
+          <div><b>ESC</b> — Pause menu · <b>Ctrl+ESC</b> — Freeze frame · <b>M</b> — Toggle audio</div>
           <hr style="border:none;border-top:2px dashed #d6ccf2;margin:0.3em 0;">
           <div><b>PLAY SOLO SHOW:</b> Compete against 59 AI bots across <b>11 distinct rounds</b> (races, Tile Trickery, survival rings, and the Crown Climb finale) to win the Golden Crown!</div>
         </div>

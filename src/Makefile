@@ -1,8 +1,8 @@
-# src/ — Bean Bash modules.
-# This directory contributes src/*.js to dist/beanbash/src/.
+# src/ — Bean Dash modules.
+# This directory contributes src/*.js to dist/BeanDash/src/.
 
 REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
-DIST      := $(REPO_ROOT)/dist/beanbash
+DIST      := $(REPO_ROOT)/dist/BeanDash
 THISDIR   := src
 
 .PHONY: all clean package test

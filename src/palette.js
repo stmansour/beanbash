@@ -183,8 +183,8 @@ export function makeChevronTexture(bg = '#16cef5', arrow = '#ffe042') {
   return tex;
 }
 
-export function makeRadialFloorTexture(c1 = '#ff63b1', c2 = '#f0439b', rays = 16) {
-  const key = `radial|${c1}|${c2}|${rays}`;
+export function makeRadialFloorTexture(c1 = '#ff63b1', c2 = '#f0439b', rays = 16, rings = []) {
+  const key = `radial|${c1}|${c2}|${rays}|${JSON.stringify(rings)}`;
   if (textureCache.has(key)) return textureCache.get(key);
 
   const canvas = document.createElement('canvas');
@@ -201,6 +201,13 @@ export function makeRadialFloorTexture(c1 = '#ff63b1', c2 = '#f0439b', rays = 16
     ctx.closePath();
     ctx.fillStyle = i % 2 === 0 ? c1 : c2;
     ctx.fill();
+  }
+  for (const ring of rings) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, ring.rFrac * 256, 0, Math.PI * 2);
+    ctx.lineWidth = ring.width;
+    ctx.strokeStyle = ring.color;
+    ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
